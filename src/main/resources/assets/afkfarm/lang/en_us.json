@@ -1,0 +1,13 @@
+{
+  "key.category.afkfarm.main": "AFK Farm Helper",
+  "key.afkfarm.toggle_attack": "Toggle Auto-Attack (Full Cooldown)",
+  "key.afkfarm.toggle_bow": "Toggle Auto-Bow (Full Charge)",
+  "key.afkfarm.cycle_aim": "Cycle Auto-Aim (Off / Zombie / Hostile)",
+  "msg.afkfarm.attack_on": "§a[AFK Farm] Auto-Attack: ON",
+  "msg.afkfarm.attack_off": "§c[AFK Farm] Auto-Attack: OFF",
+  "msg.afkfarm.bow_on": "§a[AFK Farm] Auto-Bow: ON",
+  "msg.afkfarm.bow_off": "§c[AFK Farm] Auto-Bow: OFF",
+  "msg.afkfarm.aim_off": "§c[AFK Farm] Auto-Aim: OFF",
+  "msg.afkfarm.aim_zombie": "§a[AFK Farm] Auto-Aim: ZOMBIE ONLY",
+  "msg.afkfarm.aim_hostile": "§e[AFK Farm] Auto-Aim: ALL HOSTILE MOBS"
+}

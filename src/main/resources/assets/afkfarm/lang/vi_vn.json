@@ -1,0 +1,13 @@
+{
+  "key.category.afkfarm.main": "AFK Farm Helper",
+  "key.afkfarm.toggle_attack": "Bật/Tắt Tự động chém (full lực)",
+  "key.afkfarm.toggle_bow": "Bật/Tắt Tự động bắn cung",
+  "key.afkfarm.cycle_aim": "Chuyển chế độ Tự động ngắm (Tắt / Zombie / Mọi quái)",
+  "msg.afkfarm.attack_on": "§a[AFK Farm] Tự động chém: BẬT",
+  "msg.afkfarm.attack_off": "§c[AFK Farm] Tự động chém: TẮT",
+  "msg.afkfarm.bow_on": "§a[AFK Farm] Tự động bắn cung: BẬT",
+  "msg.afkfarm.bow_off": "§c[AFK Farm] Tự động bắn cung: TẮT",
+  "msg.afkfarm.aim_off": "§c[AFK Farm] Tự động ngắm: TẮT",
+  "msg.afkfarm.aim_zombie": "§a[AFK Farm] Tự động ngắm: CHỈ ZOMBIE",
+  "msg.afkfarm.aim_hostile": "§e[AFK Farm] Tự động ngắm: TẤT CẢ QUÁI THÙ ĐỊCH"
+}

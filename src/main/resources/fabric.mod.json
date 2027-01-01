@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "afkfarm",
+  "version": "${version}",
+  "name": "AFK Farm Helper",
+  "description": "Mod client-side cho Minecraft Fabric 26.2: tự động chém full lực, tự động bắn cung và tự động ngắm Zombie/quái thù địch (có bù độ rơi mũi tên).",
+  "authors": ["AFKFarm"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.afkfarm.AfkFarmClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
