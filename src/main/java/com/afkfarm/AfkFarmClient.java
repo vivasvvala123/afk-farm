@@ -24,13 +24,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Client-side AFK Farm Helper v1.1.0 for Minecraft Fabric 26.2 (Java 25, Mojang mappings).
- *
- * - Auto-Attack (default key: K): attacks the entity under crosshair when attack cooldown is 100%.
- * - Auto-Bow    (default key: L): draws a held bow until full charge (20 ticks) and releases automatically.
- * - Auto-Aim    (default key: O): cycles OFF -> ZOMBIE ONLY -> ALL HOSTILE MOBS with arrow drop compensation.
- */
 public class AfkFarmClient implements ClientModInitializer {
     public static final String MOD_ID = "afkfarm";
 
@@ -42,15 +35,18 @@ public class AfkFarmClient implements ClientModInitializer {
     private static final double ARROW_VELOCITY = 3.0;
     private static final double ARROW_GRAVITY = 0.05;
 
+    // Giu thong bao noi 2 giay (40 tick)
+    private static final int NOTIFY_HOLD_TICKS = 40;
+
     private enum AimMode {
-        OFF("msg.afkfarm.aim_off"),
-        ZOMBIE("msg.afkfarm.aim_zombie"),
-        ALL_HOSTILE("msg.afkfarm.aim_hostile");
+        OFF("§cNgắm: TẮT"),
+        ZOMBIE("§aNgắm: CHỈ ZOMBIE"),
+        ALL_HOSTILE("§eNgắm: TẤT CẢ QUÁI THÙ ĐỊCH");
 
-        final String translationKey;
+        final String fullLabel;
 
-        AimMode(String translationKey) {
-            this.translationKey = translationKey;
+        AimMode(String fullLabel) {
+            this.fullLabel = fullLabel;
         }
 
         AimMode next() {
@@ -64,6 +60,9 @@ public class AfkFarmClient implements ClientModInitializer {
     private static AimMode aimMode = AimMode.ZOMBIE;
     private static boolean bowKeyHeldByMod = false;
     private static int bowDelayTicks = 0;
+
+    private static int notifyTicks = 0;
+    private static Component notifyMessage = Component.empty();
 
     private static KeyMapping toggleAttackKey;
     private static KeyMapping toggleBowKey;
@@ -103,12 +102,11 @@ public class AfkFarmClient implements ClientModInitializer {
             return;
         }
 
-        // Toggle hotkeys (consumed only when no GUI screen is open)
         while (toggleAttackKey.consumeClick()) {
             autoAttackEnabled = !autoAttackEnabled;
-            player.sendOverlayMessage(Component.translatable(
-                    autoAttackEnabled ? "msg.afkfarm.attack_on" : "msg.afkfarm.attack_off"
-            ));
+            showNotification(player, autoAttackEnabled
+                    ? "§a[AFK Farm] Tự động chém: BẬT"
+                    : "§c[AFK Farm] Tự động chém: TẮT");
         }
 
         while (toggleBowKey.consumeClick()) {
@@ -117,17 +115,23 @@ public class AfkFarmClient implements ClientModInitializer {
                 releaseBowKey(client);
             }
             bowDelayTicks = 0;
-            player.sendOverlayMessage(Component.translatable(
-                    autoBowEnabled ? "msg.afkfarm.bow_on" : "msg.afkfarm.bow_off"
-            ));
+            showNotification(player, autoBowEnabled
+                    ? "§a[AFK Farm] Tự động bắn cung: BẬT"
+                    : "§c[AFK Farm] Tự động bắn cung: TẮT");
         }
 
         while (cycleAimKey.consumeClick()) {
             aimMode = aimMode.next();
-            player.sendOverlayMessage(Component.translatable(aimMode.translationKey));
+            showNotification(player, "[AFK Farm] " + aimMode.fullLabel);
         }
 
-        // Pause automation safely whenever a GUI/menu screen is open
+        if (notifyTicks > 0) {
+            notifyTicks--;
+            if (notifyTicks % 20 == 0) {
+                player.sendOverlayMessage(notifyMessage);
+            }
+        }
+
         if (client.gui.screen() != null) {
             releaseBowKey(client);
             return;
@@ -144,10 +148,12 @@ public class AfkFarmClient implements ClientModInitializer {
         }
     }
 
-    /**
-     * Attacks the targeted entity only when sword/weapon cooldown reaches 100%.
-     * Skips other players to avoid accidental friendly fire while AFK.
-     */
+    private void showNotification(LocalPlayer player, String text) {
+        notifyMessage = Component.literal(text);
+        notifyTicks = NOTIFY_HOLD_TICKS;
+        player.sendOverlayMessage(notifyMessage);
+    }
+
     private void tickAutoAttack(Minecraft client, LocalPlayer player) {
         if (player.getAttackStrengthScale(0.0F) < 1.0F) {
             return;
@@ -165,11 +171,6 @@ public class AfkFarmClient implements ClientModInitializer {
         player.swing(InteractionHand.MAIN_HAND);
     }
 
-    /**
-     * Draws a bow in main hand (or off hand). When Auto-Aim is enabled, scans for the closest
-     * visible Zombie (or any hostile mob), aims with gravity drop compensation, and only shoots
-     * when a valid target exists so arrows are not wasted.
-     */
     private void tickAutoBow(Minecraft client, LocalPlayer player) {
         ItemStack bowStack = findHeldBow(player);
         if (bowStack.isEmpty()) {
@@ -262,7 +263,6 @@ public class AfkFarmClient implements ClientModInitializer {
 
         float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
 
-        // Ballistic pitch with arrow gravity compensation
         double v2 = ARROW_VELOCITY * ARROW_VELOCITY;
         double v4 = v2 * v2;
         double discriminant = v4 - ARROW_GRAVITY * (ARROW_GRAVITY * horizontalDist * horizontalDist + 2.0 * dy * v2);
