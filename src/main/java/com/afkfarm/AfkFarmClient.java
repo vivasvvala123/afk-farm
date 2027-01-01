@@ -35,9 +35,6 @@ public class AfkFarmClient implements ClientModInitializer {
     private static final double ARROW_VELOCITY = 3.0;
     private static final double ARROW_GRAVITY = 0.05;
 
-    // Giu thong bao noi 2 giay (40 tick)
-    private static final int NOTIFY_HOLD_TICKS = 40;
-
     private enum AimMode {
         OFF("§cNgắm: TẮT"),
         ZOMBIE("§aNgắm: CHỈ ZOMBIE"),
@@ -60,9 +57,7 @@ public class AfkFarmClient implements ClientModInitializer {
     private static AimMode aimMode = AimMode.ZOMBIE;
     private static boolean bowKeyHeldByMod = false;
     private static int bowDelayTicks = 0;
-
-    private static int notifyTicks = 0;
-    private static Component notifyMessage = Component.empty();
+    private static int noTargetMsgCooldown = 0;
 
     private static KeyMapping toggleAttackKey;
     private static KeyMapping toggleBowKey;
@@ -104,9 +99,9 @@ public class AfkFarmClient implements ClientModInitializer {
 
         while (toggleAttackKey.consumeClick()) {
             autoAttackEnabled = !autoAttackEnabled;
-            showNotification(player, autoAttackEnabled
+            player.sendOverlayMessage(Component.literal(autoAttackEnabled
                     ? "§a[AFK Farm] Tự động chém: BẬT"
-                    : "§c[AFK Farm] Tự động chém: TẮT");
+                    : "§c[AFK Farm] Tự động chém: TẮT"));
         }
 
         while (toggleBowKey.consumeClick()) {
@@ -115,21 +110,20 @@ public class AfkFarmClient implements ClientModInitializer {
                 releaseBowKey(client);
             }
             bowDelayTicks = 0;
-            showNotification(player, autoBowEnabled
+            noTargetMsgCooldown = 0;
+            player.sendOverlayMessage(Component.literal(autoBowEnabled
                     ? "§a[AFK Farm] Tự động bắn cung: BẬT"
-                    : "§c[AFK Farm] Tự động bắn cung: TẮT");
+                    : "§c[AFK Farm] Tự động bắn cung: TẮT"));
         }
 
         while (cycleAimKey.consumeClick()) {
             aimMode = aimMode.next();
-            showNotification(player, "[AFK Farm] " + aimMode.fullLabel);
+            noTargetMsgCooldown = 0;
+            player.sendOverlayMessage(Component.literal("[AFK Farm] " + aimMode.fullLabel));
         }
 
-        if (notifyTicks > 0) {
-            notifyTicks--;
-            if (notifyTicks % 20 == 0) {
-                player.sendOverlayMessage(notifyMessage);
-            }
+        if (noTargetMsgCooldown > 0) {
+            noTargetMsgCooldown--;
         }
 
         if (client.gui.screen() != null) {
@@ -148,12 +142,6 @@ public class AfkFarmClient implements ClientModInitializer {
         }
     }
 
-    private void showNotification(LocalPlayer player, String text) {
-        notifyMessage = Component.literal(text);
-        notifyTicks = NOTIFY_HOLD_TICKS;
-        player.sendOverlayMessage(notifyMessage);
-    }
-
     private void tickAutoAttack(Minecraft client, LocalPlayer player) {
         if (player.getAttackStrengthScale(0.0F) < 1.0F) {
             return;
@@ -163,7 +151,7 @@ public class AfkFarmClient implements ClientModInitializer {
         }
 
         Entity target = entityHit.getEntity();
-        if (!target.isAlive() || !target.isAttackable() || target instanceof Player) {
+        if (!target.isAlive() || target.isRemoved() || target instanceof Player) {
             return;
         }
 
@@ -189,6 +177,11 @@ public class AfkFarmClient implements ClientModInitializer {
             target = findBestTarget(client, player);
             if (target == null) {
                 releaseBowKey(client);
+                if (noTargetMsgCooldown == 0) {
+                    String name = (aimMode == AimMode.ZOMBIE) ? "Zombie" : "quái thù địch";
+                    player.sendOverlayMessage(Component.literal("§7[AFK Farm] Chưa thấy " + name + " trong 32 block"));
+                    noTargetMsgCooldown = 100;
+                }
                 return;
             }
             aimAtEntity(player, target);
@@ -215,6 +208,11 @@ public class AfkFarmClient implements ClientModInitializer {
         }
     }
 
+    /**
+     * Uu tien muc tieu nhin thay truc tiep (line of sight).
+     * Neu khong co (vd: mob dung sau slab/trapdoor/kinh/co trong farm),
+     * tu dong lay muc tieu gan nhat trong ban kinh 32 block thay vi dung im.
+     */
     private LivingEntity findBestTarget(Minecraft client, LocalPlayer player) {
         AABB searchBox = player.getBoundingBox().inflate(AIM_RANGE);
         List<LivingEntity> candidates = client.level.getEntitiesOfClass(
@@ -223,13 +221,20 @@ public class AfkFarmClient implements ClientModInitializer {
                 entity -> isValidTarget(player, entity)
         );
 
+        if (candidates.isEmpty()) {
+            return null;
+        }
+
         return candidates.stream()
+                .filter(player::hasLineOfSight)
                 .min(Comparator.comparingDouble(player::distanceToSqr))
-                .orElse(null);
+                .orElseGet(() -> candidates.stream()
+                        .min(Comparator.comparingDouble(player::distanceToSqr))
+                        .orElse(null));
     }
 
     private boolean isValidTarget(LocalPlayer player, LivingEntity entity) {
-        if (entity == player || !entity.isAlive() || !entity.isAttackable()) {
+        if (entity == player || !entity.isAlive() || entity.isRemoved()) {
             return false;
         }
         if (entity instanceof Player) {
@@ -238,12 +243,11 @@ public class AfkFarmClient implements ClientModInitializer {
         if (player.distanceToSqr(entity) > AIM_RANGE * AIM_RANGE) {
             return false;
         }
-        boolean matchesType = switch (aimMode) {
+        return switch (aimMode) {
             case ZOMBIE -> entity instanceof Zombie;
             case ALL_HOSTILE -> entity instanceof Enemy;
             case OFF -> false;
         };
-        return matchesType && player.hasLineOfSight(entity);
     }
 
     private void aimAtEntity(LocalPlayer player, LivingEntity target) {
